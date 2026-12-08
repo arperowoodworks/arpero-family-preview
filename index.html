@@ -128,12 +128,27 @@ textarea.in{min-height:72px;resize:vertical}
 .bar2{height:8px;background:#0d1428;margin-top:8px;border-radius:4px;overflow:hidden}.bar2 i{display:block;height:100%;background:linear-gradient(90deg,var(--o),var(--gold))}
 .menu button,.menu a{display:flex;align-items:center;gap:12px;width:100%;padding:15px 4px;border-bottom:1px solid var(--line);font-size:16px;color:#e6ebf7;text-decoration:none;text-align:left}
 .menu small{display:block;color:var(--m);font-size:12.5px}
-/* pick on map */
+/* pin picker */
 #pick{position:fixed;inset:0;z-index:15;pointer-events:none}
-#pick .cross{position:absolute;left:50%;top:50%;width:44px;height:52px;margin:-52px 0 0 -22px}
-#pick .top{position:absolute;left:14px;right:14px;top:calc(var(--sat) + 14px);background:var(--panel);border-top:3px solid var(--o);padding:12px 14px;font:500 16px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-align:center}
-#pick .bot{position:absolute;left:14px;right:14px;bottom:calc(var(--sab) + 16px);display:flex;gap:10px;pointer-events:auto}
-#pick .bot .btn{margin:0}
+#pickMap{position:absolute;inset:0;background:#b3bedc;pointer-events:auto;touch-action:none;z-index:0}
+#pick .top{position:absolute;left:14px;right:14px;top:calc(var(--sat) + 14px);pointer-events:none;z-index:1000}
+#pick .hint2{background:var(--panel);border-top:3px solid var(--o);padding:11px 14px;font:500 15px Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;box-shadow:0 4px 12px rgba(11,23,48,.35)}
+#pick .tools{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;pointer-events:auto}
+.tool{min-width:52px;height:52px;padding:0 12px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:#fff;border-radius:4px;font:600 13px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 3px 10px rgba(11,23,48,.35)}
+.tool.on{background:var(--o);border-color:var(--o)}
+#pick .panel{z-index:1000;position:absolute;left:0;right:0;bottom:0;pointer-events:auto;background:#141c33;border-top:3px solid var(--o);padding:12px 16px calc(var(--sab) + 14px)}
+#pick .addr{font-size:16px;font-weight:500;min-height:24px}
+#pick .co{font:500 12px/1.4 Oswald,sans-serif;letter-spacing:.08em;color:var(--m);margin-top:2px}
+#pick .bot{display:flex;gap:10px;margin-top:10px}
+#pick .bot .btn{margin:0;height:56px}
+#pick .bot .s{flex:0 0 38%}
+#pickMap .leaflet-bottom.leaflet-left{top:auto!important;bottom:calc(var(--sab) + 150px)!important}
+#pickMap .leaflet-control-attribution{margin:0 4px 4px 0!important}
+.pp{position:relative;width:50px;height:62px}
+.pp .b{position:absolute;left:3px;top:0;width:44px;height:44px;border-radius:50%;background:var(--o);border:3px solid #fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(11,23,48,.5)}
+.pp .b svg{width:24px;height:24px;fill:#fff}
+.pp .tail{position:absolute;left:19px;top:40px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:16px solid #fff}
+#pickMap .leaflet-marker-draggable{cursor:grab}
 body.picking #hud,body.picking #rail,body.picking #bar{display:none}
 /* toast: new quest */
 #toast{position:fixed;left:14px;right:14px;top:calc(var(--sat) + 70px);z-index:30;transform:translateY(-160%);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
@@ -183,8 +198,11 @@ body.picking #hud,body.picking #rail,body.picking #bar{display:none}
  <button class="sq" id="locBtn" aria-label="My location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
 </div>
 
-<div id="pick" hidden><div class="top">Move the map · drop the pin on the spot</div><div class="cross"><div class="blip act"><div class="b">★</div><div class="tail"></div></div></div>
- <div class="bot"><button class="btn s" id="pickNo">Cancel</button><button class="btn" id="pickOk">Set location</button></div></div>
+<div id="pick" hidden><div id="pickMap"></div>
+ <div class="top"><div class="hint2" id="pickHint">Tap the map to drop a pin</div>
+  <div class="tools"><button class="tool" id="pickSat">Satellite</button><button class="tool" id="pickMe" aria-label="My location"><svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div></div>
+ <div class="panel"><div class="addr" id="pickAddr"></div><div class="co" id="pickCo"></div>
+  <div class="bot"><button class="btn s" id="pickNo">Cancel</button><button class="btn" id="pickOk">Use this spot</button></div></div></div>
 
 <div id="scrim"></div>
 <div class="sheet" id="sheet"><button class="x" id="sx" aria-label="Close">×</button><div id="sbody"></div></div>
@@ -289,7 +307,7 @@ function openDetail(id,pan,quiet){const m=S.list.find(x=>x.id===id);if(!m)return
  if(forMe&&m.status==='active')acts=`<button class="btn g" data-a="done">Mission complete</button>`;
  if(mine&&open(m))acts+=`<div class="row"><button class="btn s" data-a="edit">Edit</button><button class="btn s" data-a="nudge">Re-send</button></div><button class="btn d" data-a="del">Call off mission</button>`;
  if(m.status==='done'&&mine)acts=`<button class="btn s" data-a="again">Send this mission again</button>`;
- const dir=m.lat!=null?`<a href="https://maps.apple.com/?daddr=${m.lat},${m.lng}" target="_blank" rel="noopener">Directions ›</a>`:'';
+ const dir=m.lat!=null?`<a href="https://maps.apple.com/?daddr=${m.lat},${m.lng}&dirflg=d" target="_blank" rel="noopener">Directions ›</a>`:'';
  const html=`<div class="det"><div class="lbl" style="margin-top:2px">${forMe?'Mission from '+nm(m.from):'Mission for '+nm(m.to)}</div>${card(m,{full:1})}
  <div class="facts">${m.addr?`<div><span>Location</span><span>${esc(m.addr)}<br>${dir}</span></div>`:''}
  ${m.due?`<div><span>Due</span><span>${esc(fmtDue(m.due))}</span></div>`:''}
@@ -359,24 +377,53 @@ function newSheet(m,again){
  $('#fGo').onclick=saveDraft}
 function setPts(p){draft.pts=p;$$('#fP button').forEach(x=>x.classList.toggle('on',+x.dataset.p===p))}
 function locBox(){const b=$('#locBox');
- if(draft.lat!=null){b.innerHTML=`<div class="loc"><span>📍 ${esc(draft.addr||'Pinned spot')}</span><button id="lClr" style="color:var(--o2);font-weight:600">Change</button></div>`;$('#lClr').onclick=()=>{draft.lat=draft.lng=null;draft.addr='';locBox()};return}
- b.innerHTML=`<input class="in" id="fQ" type="search" enterkeyhint="search" placeholder="Search a place or address"><div id="fRes"></div>
- <div class="row" style="margin-top:8px"><button class="btn s" id="lPick" style="margin:0;height:46px;font-size:15px">Pick on map</button><button class="btn s" id="lHere" style="margin:0;height:46px;font-size:15px">Use my spot</button></div>`;
+ const opts=`<button class="btn" id="lPick" style="margin-top:10px;height:58px;display:flex;align-items:center;justify-content:center;gap:10px">📍 Drop pin on map</button>
+ <input class="in" id="fQ" type="search" enterkeyhint="search" placeholder="Or search a place or address" style="margin-top:10px"><div id="fRes"></div>
+ <button class="btn s" id="lHere" style="height:50px;font-size:16px">◎ Use my current location</button>`;
+ if(draft.lat!=null){b.innerHTML=`<div class="loc"><span>📍 ${esc(draft.addr||'Pinned spot')}<br><small style="color:var(--m)">${(+draft.lat).toFixed(5)}, ${(+draft.lng).toFixed(5)}</small></span></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="lAdj" style="margin:0;height:50px;font-size:16px">📍 Adjust pin</button><button class="btn s" id="lClr" style="margin:0;height:50px;font-size:16px;flex:0 0 36%">Remove</button></div>`;
+  $('#lAdj').onclick=()=>startPick();$('#lClr').onclick=()=>{draft.lat=draft.lng=null;draft.addr='';locBox()};return}
+ b.innerHTML=opts;
  let t;$('#fQ').oninput=e=>{clearTimeout(t);const q=e.target.value.trim();if(q.length<3){$('#fRes').innerHTML='';return}t=setTimeout(()=>search(q),450)};
- $('#lPick').onclick=startPick;
- $('#lHere').onclick=()=>locate(ll=>{draft.lat=ll[0];draft.lng=ll[1];draft.addr='';rev(ll).then(a=>{draft.addr=a;locBox()});locBox()})}
+ $('#lPick').onclick=()=>startPick();
+ $('#lHere').onclick=()=>locate(ll=>startPick(ll))}
 async function search(q){try{const c=map.getCenter();const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=us&viewbox=${c.lng-.6},${c.lat+.45},${c.lng+.6},${c.lat-.45}&q=${encodeURIComponent(q)}`).then(r=>r.json());
- $('#fRes').innerHTML=r.length?`<div class="res">${r.map((x,i)=>`<button data-i="${i}">${esc(x.display_name.split(',').slice(0,4).join(','))}</button>`).join('')}</div>`:'<div class="hint">No match. Try “Pick on map”.</div>';
- $$('#fRes button').forEach(b=>b.onclick=()=>{const x=r[b.dataset.i];draft.lat=+x.lat;draft.lng=+x.lon;draft.addr=x.display_name.split(',').slice(0,3).join(',');locBox()})}catch(_){$('#fRes').innerHTML='<div class="hint">Search is offline. Try “Pick on map”.</div>'}}
+ $('#fRes').innerHTML=r.length?`<div class="res">${r.map((x,i)=>`<button data-i="${i}">${esc(x.display_name.split(',').slice(0,4).join(','))}</button>`).join('')}</div>`:'<div class="hint">No match. Try “Drop pin on map”.</div>';
+ $$('#fRes button').forEach(b=>b.onclick=()=>{const x=r[b.dataset.i];const ll=[+x.lat,+x.lon],a=x.display_name.split(',').slice(0,3).join(',');startPick(ll,a)})}catch(_){$('#fRes').innerHTML='<div class="hint">Search is offline. Try “Drop pin on map”.</div>'}}
 async function rev([lat,lng]){try{const x=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${lat}&lon=${lng}`).then(r=>r.json());const a=x.address||{};
- return (x.name?x.name+', ':'')+[a.house_number&&a.road?a.house_number+' '+a.road:a.road,a.city||a.town||a.village||a.suburb].filter(Boolean).join(', ')||'Pinned spot'}catch(_){return'Pinned spot'}}
+ return (x.name&&x.name!==a.road?x.name+', ':'')+[a.house_number&&a.road?a.house_number+' '+a.road:a.road,a.city||a.town||a.village||a.suburb].filter(Boolean).join(', ')||'Pinned spot'}catch(_){return'Pinned spot'}}
 function keepDraft(){draft.title=$('#fT').value.trim();draft.note=$('#fN').value.trim();draft.reward=$('#fR').value.trim();const d=$('#fD').value;draft.due=d?+new Date(d):null}
-function startPick(){keepDraft();$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');document.body.classList.add('picking');$('#pick').hidden=false;
- if(draft.lat!=null)map.setView([draft.lat,draft.lng],16);else if(map.getZoom()<15)map.setZoom(15)}
+/* ---------- pin picker (own full-screen map) ---------- */
+let pmap=null,glP=null,satL=null,pin=null,pickLL=null,pickAddr='',revT=null,satOn=false;
+function ensurePmap(){if(pmap)return;
+ pmap=L.map('pickMap',{zoomControl:false,attributionControl:true,tap:true,maxZoom:19}).setView(HOME,14);
+ try{glP=L.maplibreGL({style:'map-style.json'}).addTo(pmap)}catch(_){}
+ satL=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+ pmap.attributionControl.setPrefix(false);
+ L.control.zoom({position:'bottomleft'}).addTo(pmap);
+ pmap.on('click',e=>setPin(e.latlng))}
+function pinIcon(){return L.divIcon({className:'',html:'<div class="pp"><div class="b"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></div><div class="tail"></div></div>',iconSize:[50,62],iconAnchor:[25,60]})}
+function setPin(ll,addr){pickLL=[+ll.lat,+ll.lng];
+ if(pin)pin.setLatLng(pickLL);else{pin=L.marker(pickLL,{icon:pinIcon(),draggable:true,autoPan:true}).addTo(pmap);pin.on('dragend',()=>{setPin(pin.getLatLng())})}
+ $('#pickHint').textContent='Drag the pin to fine-tune · tap to move it';
+ const c=pickLL.slice();$('#pickCo').textContent='Pin at '+c[0].toFixed(6)+', '+c[1].toFixed(6);
+ if(addr){pickAddr=addr;draft&&(draft.addr=addr);$('#pickAddr').textContent='📍 '+addr;return}
+ pickAddr='';$('#pickAddr').textContent='Finding address…';clearTimeout(revT);
+ revT=setTimeout(async()=>{const a=await rev(c);if(pickLL&&pickLL[0]===c[0]&&pickLL[1]===c[1]){pickAddr=a;$('#pickAddr').textContent='📍 '+a}},600)}
+function startPick(ll,addr){if($('#fT'))keepDraft();$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');document.body.classList.add('picking');$('#pick').hidden=false;
+ ensurePmap();pmap.invalidateSize();
+ const at=ll||(draft.lat!=null?[+draft.lat,+draft.lng]:null);
+ if(at){pmap.setView(at,18);setPin({lat:at[0],lng:at[1]},addr||(ll?undefined:draft.addr||undefined))}
+ else{const c=map.getCenter();pmap.setView(c,Math.max(map.getZoom(),15));pin&&(pmap.removeLayer(pin),pin=null);pickLL=null;pickAddr='';
+  $('#pickHint').textContent='Tap the map to drop a pin';$('#pickAddr').textContent='No pin yet · tap where the chore is';$('#pickCo').textContent=''}}
 function endPick(ok){document.body.classList.remove('picking');$('#pick').hidden=true;
- if(ok){const c=map.getCenter();draft.lat=c.lat;draft.lng=c.lng;draft.addr='';rev([c.lat,c.lng]).then(a=>{draft.addr=a;if($('#locBox'))locBox()})}
+ if(ok&&pickLL){draft.lat=+pickLL[0].toFixed(6);draft.lng=+pickLL[1].toFixed(6);draft.addr=pickAddr==='Pinned spot'?'':(pickAddr||'')}
  const d={...draft},ed=editing;newSheet(d,!ed);editing=ed;if(ed)$('#fGo').textContent='Save mission'}
-$('#pickOk').onclick=()=>endPick(true);$('#pickNo').onclick=()=>endPick(false);
+$('#pickOk').onclick=()=>{if(!pickLL){$('#pickHint').textContent='Tap the map to drop a pin first';return}endPick(true)};
+$('#pickSat').onclick=()=>{satOn=!satOn;$('#pickSat').classList.toggle('on',satOn);$('#pickSat').textContent=satOn?'Map':'Satellite';
+ const g=glP&&glP.getMaplibreMap&&glP.getMaplibreMap();
+ if(satOn){satL.addTo(pmap);g&&g.getContainer&&(g.getContainer().style.visibility='hidden')}else{pmap.removeLayer(satL);g&&g.getContainer&&(g.getContainer().style.visibility='')}};
+$('#pickMe').onclick=()=>locate(ll=>{pmap.setView(ll,18);setPin({lat:ll[0],lng:ll[1]})});$('#pickNo').onclick=()=>endPick(false);
 async function saveDraft(){keepDraft();if(!draft.title){$('#fT').focus();$('#fT').style.borderColor='var(--o)';return}
  const m={...draft};if(!editing){m.created=Date.now();m.status='new'}
  await store.save(m);closeSheet();
