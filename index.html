@@ -439,7 +439,7 @@ function statsSheet(){const box=k=>{const s=stats(k),r=s.rank,pct=r.next?Math.mi
  sheet('stats',`<h2>Stats</h2>${box(S.me)}${box(other(S.me))}`)}
 function menuSheet(){sheet('menu',`<h2>Arpero <em>Family</em></h2><div class="hint">${DEMO?'Demo mode · nothing is saved to the cloud':'Signed in as '+esc(store.email||'')}</div>
  <div class="menu"><button id="mStats">📊 <span>Stats<small>Missions passed, respect, streaks</small></span></button>
- <a href="https://arperowoodworks.github.io/arpero-family/" target="_blank" rel="noopener">🛒 <span>Groceries, pantry & budget<small>Opens the classic Arpero Family app · all your data is still there</small></span></a>
+ <a href="https://arperowoodworks.github.io/arpero-family/classic/" target="_blank" rel="noopener">🛒 <span>Groceries, pantry & budget<small>Opens the classic Arpero Family app · all your data is still there</small></span></a>
  <button id="mSound">${S.sound?'🔊':'🔇'} <span>Mission sounds: ${S.sound?'On':'Off'}</span></button>
  ${DEMO?`<button id="mSwap">🔁 <span>View as ${nm(other(S.me))}<small>Demo only</small></span></button><button id="mReset">↺ <span>Reset demo</span></button><a href="./">🔑 <span>Exit demo · sign in</span></a>`:`<button id="mOut">↩︎ <span>Sign out</span></button>`}</div>`);
  $('#mStats').onclick=statsSheet;$('#mSound').onclick=()=>{S.sound=!S.sound;localStorage.afmSound=S.sound?'on':'off';menuSheet()};
